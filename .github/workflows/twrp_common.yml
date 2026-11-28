@@ -157,7 +157,7 @@ jobs:
     - name: Check Build Output
       run: |
           DEVICE="${{ github.event.inputs.DEVICE_NAME }}"
-          OUT_DIR="android-recovery/out/target/product/${DEVICE}"
+          OUT_DIR="workspace/out/target/product/${DEVICE}"
           echo "=== Files in output directory ==="
           ls -la "${OUT_DIR}/" | grep -E '\.(img|zip)$'
 
