@@ -18,4 +18,4 @@ TARGET_INIT_VENDOR_LIB := libinit_Infinix-X695C
 TARGET_RECOVERY_DEVICE_MODULES := libinit_Infinix-X695C
 
 # Maintainer
-TW_DEVICE_VERSION := Infinix Note 10 Pro | ExcaliburXD
+TW_DEVICE_VERSION := Infinix-X695C | excaliburXD
