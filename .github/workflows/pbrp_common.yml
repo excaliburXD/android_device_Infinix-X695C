@@ -13,23 +13,23 @@ on:
         - android-12.1
         - android-11.0
       DEVICE_TREE:
-        description: 'Custom Recovery Tree' # Your already made Device Tree for TWRP
+        description: 'Custom Recovery Tree'
         required: true
         default: 'https://github.com/excaliburXD/android_device_infinix-X695C'
       DEVICE_TREE_BRANCH:
-        description: 'Your Custom Recovery Tree Branch' # Your Device Tree Branch, make sure it's right.
+        description: 'Your Custom Recovery Tree Branch'
         required: true
         default: 'pbrp_11.0-S'
       DEVICE_NAME:
-        description: 'Specify your Device Codename' # As is, just like your PRODUCT_DEVICE in your device tree.
+        description: 'Specify your Device Codename'
         required: true
         default: 'Infinix-X695C'
       DEVICE_PATH:
-        description: 'Specify your Device Path (Check the DEVICE_PATH in BoardConfig.mk)' # As is, just like your DEVICE_PATH in your BoardConfig.mk
+        description: 'Specify your Device Path (Check the DEVICE_PATH in BoardConfig.mk)'
         required: true
         default: 'device/infinix/Infinix-X695C'
       BUILD_TARGET:
-        description: 'Specify your Build Target (choose "pbrp" instead of "recovery" for Android 11 or above)' # Pick among boot, recovery and vendor_boot
+        description: 'Specify your Build Target (choose "pbrp" instead of "recovery" for Android 11 or above)'
         required: true
         default: 'boot'
         type: choice
@@ -44,14 +44,14 @@ on:
         default: 'false'
         type: boolean
       LDCHECKPATH:
-        description: 'Path of blobs to check' # Use it know what kind of dependencies your missing for decryption blobs.
+        description: 'Path of blobs to check'
         required: true
         default: 'system/bin/qseecomd'
 
 jobs:
   build:
     name: Build PBRP by ${{ github.actor }}
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     if: github.event.repository.owner.id == github.event.sender.id
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -69,7 +69,7 @@ jobs:
 
     - name: Check Manifest Branch
       run: |
-        if [ ${{ inputs.MANIFEST_BRANCH }} == 'android-11.0' ] || [ ${{ inputs.MANIFEST_BRANCH }} == 'android-12.1' ]; then
+        if [ "${{ inputs.MANIFEST_BRANCH }}" == "android-11.0" ] || [ "${{ inputs.MANIFEST_BRANCH }}" == "android-12.1" ]; then
             echo "CHECK_LEGACY_BRANCH=false" >> $GITHUB_ENV
         else
             echo "CHECK_LEGACY_BRANCH=true" >> $GITHUB_ENV
@@ -113,25 +113,25 @@ jobs:
     - name: Clone Device Tree
       run: |
         pushd android-recovery
-        git clone ${{ inputs.DEVICE_TREE }} -b ${{ inputs.DEVICE_TREE_BRANCH }} ./${{ inputs.DEVICE_PATH }}
-        cd ${{ inputs.DEVICE_PATH }}
+        git clone "${{ inputs.DEVICE_TREE }}" -b "${{ inputs.DEVICE_TREE_BRANCH }}" "./${{ inputs.DEVICE_PATH }}"
+        cd "${{ inputs.DEVICE_PATH }}"
         echo "COMMIT_ID=$(git rev-parse HEAD)" >> $GITHUB_ENV
         popd
 
     - name: Check Build Makefile
       run: |
         pushd android-recovery
-        if [ -f ${{ inputs.DEVICE_PATH }}/twrp_${{ inputs.DEVICE_NAME}}.mk ]; then
-            echo "DEVICE_MAKEFILE=twrp_${{ inputs.DEVICE_NAME }}" >> $GITHUB_ENV
-        elif [ -f ${{ inputs.DEVICE_PATH }}/omni_${{ inputs.DEVICE_NAME}}.mk ]; then
-            echo "DEVICE_MAKEFILE=omni_${{ inputs.DEVICE_NAME }}" >> $GITHUB_ENV
-        elif [ -f ${{ inputs.DEVICE_PATH }}/pb_${{ inputs.DEVICE_NAME}}.mk ]; then
+        if [ -f "${{ inputs.DEVICE_PATH }}/pb_${{ inputs.DEVICE_NAME }}.mk" ]; then
             echo "DEVICE_MAKEFILE=pb_${{ inputs.DEVICE_NAME }}" >> $GITHUB_ENV
+        elif [ -f "${{ inputs.DEVICE_PATH }}/twrp_${{ inputs.DEVICE_NAME }}.mk" ]; then
+            echo "DEVICE_MAKEFILE=twrp_${{ inputs.DEVICE_NAME }}" >> $GITHUB_ENV
+        elif [ -f "${{ inputs.DEVICE_PATH }}/omni_${{ inputs.DEVICE_NAME }}.mk" ]; then
+            echo "DEVICE_MAKEFILE=omni_${{ inputs.DEVICE_NAME }}" >> $GITHUB_ENV
         else
-            echo "No recovery makefile file found!"
+            echo "::error::No recovery makefile file found in ${{ inputs.DEVICE_PATH }}!"
+            exit 1
         fi
         popd
-      continue-on-error: true
       
     - name: Installing Python 2.7 for legacy builds
       if: env.CHECK_LEGACY_BRANCH == 'true'
@@ -141,10 +141,11 @@ jobs:
 
     - name: Fixed Missing Fonts
       run: |
-        cd android-recovery
-        mkdir external/noto-fonts/other && cd external/noto-fonts/other
+        pushd android-recovery
+        mkdir -p external/noto-fonts/other && cd external/noto-fonts/other
         wget https://github.com/cd-Crypton/custom-recovery-extras/raw/main/missing-font.zip
         unzip -o missing-font.zip
+        popd
 
     - name: Building PitchBlack
       run: |
@@ -152,17 +153,17 @@ jobs:
         source build/envsetup.sh
         export ALLOW_MISSING_DEPENDENCIES=true
         if [ "${{ inputs.BUILD_TARGET }}" != "pbrp" ]; then
-            lunch ${{ env.DEVICE_MAKEFILE }}-eng && mka ${{ inputs.BUILD_TARGET }}image
+            lunch "${{ env.DEVICE_MAKEFILE }}-eng" && mka "${{ inputs.BUILD_TARGET }}image"
         else
-            lunch ${{ env.DEVICE_MAKEFILE }}-eng && mka ${{ inputs.BUILD_TARGET }}
+            lunch "${{ env.DEVICE_MAKEFILE }}-eng" && mka "${{ inputs.BUILD_TARGET }}"
         fi
         popd
 
-    - name: Set Build Date # Needed for gh-releases
+    - name: Set Build Date
+      if: always()
       run: |
         echo "BUILD_DATE=$(TZ=UTC date +%Y%m%d)" >> $GITHUB_ENV
 
-   
     - name: Check if the recovery exists
       if: always()
       run: |
@@ -170,8 +171,8 @@ jobs:
             echo "Recovery output directory was not created; build may have failed or been skipped."
             exit 0
         fi
-        img_file=$(find "${{ env.OUTPUT_DIR }}" -name "*.img" -print -quit)
-        zip_file=$(find "${{ env.OUTPUT_DIR }}" -name "PBRP*.zip" -print -quit)
+        img_file=$(find "${{ env.OUTPUT_DIR }}" -maxdepth 1 -name "*.img" -print -quit)
+        zip_file=$(find "${{ env.OUTPUT_DIR }}" -maxdepth 1 -name "PBRP*.zip" -print -quit)
         if [ -n "$img_file" ] && [ -f "$img_file" ]; then
             echo "CHECK_IMG_IS_OK=true" >> $GITHUB_ENV
             echo "MD5_IMG=$(md5sum "$img_file" | cut -d ' ' -f 1)" >> $GITHUB_ENV
@@ -190,11 +191,9 @@ jobs:
       uses: softprops/action-gh-release@master
       with:
         files: |
-          if [ "${{ inputs.BUILD_TARGET }}" != "pbrp" ]; then
-            ${{ env.OUTPUT_DIR }}/${{ inputs.BUILD_TARGET }}*.img
-          else
-            ${{ env.OUTPUT_DIR }}/recovery*.img
-          fi
+          ${{ env.OUTPUT_DIR }}/boot*.img
+          ${{ env.OUTPUT_DIR }}/recovery*.img
+          ${{ env.OUTPUT_DIR }}/vendor_boot*.img
           ${{ env.OUTPUT_DIR }}/PBRP*.zip
           ${{ env.OUTPUT_DIR }}/ramdisk-recovery.*
         name: Unofficial PBRP for ${{ inputs.DEVICE_NAME }} // ${{ env.BUILD_DATE }}
@@ -209,9 +208,10 @@ jobs:
       if: inputs.LDCHECK == 'true'
       run: |
         cd tools
-        mv -n libneeds ${{ env.OUTPUT_DIR }}/${{ inputs.DEVICE_NAME }}/recovery/root/
-        mv -n ldcheck ${{ env.OUTPUT_DIR }}/${{ inputs.DEVICE_NAME }}/recovery/root/
-        cd ${{ env.OUTPUT_DIR }}/${{ inputs.DEVICE_NAME }}/recovery/root
-        python3 ldcheck -p system/lib64:vendor/lib64:system/lib:vendor/lib -d ${{ inputs.LDCHECKPATH }}
+        mv -n libneeds "${{ env.OUTPUT_DIR }}/recovery/root/"
+        mv -n ldcheck "${{ env.OUTPUT_DIR }}/recovery/root/"
+        cd "${{ env.OUTPUT_DIR }}/recovery/root"
+        python3 ldcheck -p system/lib64:vendor/lib64:system/lib:vendor/lib -d "${{ inputs.LDCHECKPATH }}"
         echo "Done checking missing dependencies. Review, and reconfigure your tree."
       continue-on-error: true
+      
